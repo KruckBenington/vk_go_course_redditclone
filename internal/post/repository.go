@@ -3,9 +3,10 @@ package post
 import (
 	"fmt"
 	"redditclone/internal/domain"
-	"strconv"
 	"sync"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type PostRepository interface {
@@ -22,9 +23,8 @@ type InMemoryPostRepo struct {
 }
 
 func NewInMemoryPostRepo() *InMemoryPostRepo {
-	return &InMemoryPostRepo{posts: []domain.Post{
+	posts := []domain.Post{
 		{
-			ID:       "507f1f77bcf86cd799439011",
 			Title:    "The Go programming language",
 			Category: "programming",
 			Type:     "link",
@@ -53,7 +53,6 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			UpvotePercentage: 100,
 		},
 		{
-			ID:       "507f1f77bcf86cd799439012",
 			Title:    "What are your favorite resources for learning Go?",
 			Category: "programming",
 			Type:     "text",
@@ -89,7 +88,6 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			UpvotePercentage: 67,
 		},
 		{
-			ID:       "507f1f77bcf86cd799439013",
 			Title:    "New breakthrough in fusion energy announced",
 			Category: "news",
 			Type:     "link",
@@ -110,7 +108,6 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			UpvotePercentage: 100,
 		},
 		{
-			ID:       "507f1f77bcf86cd799439014",
 			Title:    "Why do programmers prefer dark mode?",
 			Category: "funny",
 			Type:     "text",
@@ -132,7 +129,6 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			UpvotePercentage: 50,
 		},
 		{
-			ID:       "507f1f77bcf86cd799439015",
 			Title:    "Lo-fi beats to code and debug to",
 			Category: "music",
 			Type:     "link",
@@ -160,7 +156,6 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			UpvotePercentage: 100,
 		},
 		{
-			ID:       "507f1f77bcf86cd799439016",
 			Title:    "How a CPU executes instructions under the hood",
 			Category: "videos",
 			Type:     "link",
@@ -179,7 +174,6 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			UpvotePercentage: 0,
 		},
 		{
-			ID:       "507f1f77bcf86cd799439017",
 			Title:    "Minimalist techwear trends in 2026",
 			Category: "fashion",
 			Type:     "text",
@@ -207,13 +201,19 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			Views:            67,
 			UpvotePercentage: 0,
 		},
-	}}
+	}
+
+	for i := range posts {
+		posts[i].ID = getNewId()
+	}
+
+	return &InMemoryPostRepo{
+		posts: posts,
+	}
 }
 
-func (r *InMemoryPostRepo) getNextId() string {
-	id := r.nextId
-	r.nextId++
-	return strconv.Itoa(id)
+func getNewId() string {
+	return uuid.New().String()
 }
 
 func (r *InMemoryPostRepo) GetCategoryAll(category string) ([]domain.Post, error) {
@@ -259,7 +259,7 @@ func (r *InMemoryPostRepo) Create(postRequest domain.CreatePostRequest, currentU
 	defer r.mu.Unlock()
 
 	post := domain.Post{
-		ID:               r.getNextId(),
+		ID:               getNewId(),
 		Title:            postRequest.Title,
 		Category:         postRequest.Category,
 		Type:             postRequest.Type,

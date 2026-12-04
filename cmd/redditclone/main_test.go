@@ -269,7 +269,7 @@ func checkID(id string) error {
 	}
 
 	_, err := strconv.Atoi(id)
-	if err != nil {
+	if err == nil {
 		return ErrTesting
 	}
 
@@ -279,11 +279,7 @@ func checkID(id string) error {
 func validateUser(t *testing.T, user domain.ResponseUser) {
 	t.Helper()
 
-	if len(user.ID) < 1 {
-		t.Fatalf("user ID is empty")
-	}
-
-	_, err := strconv.Atoi(user.ID)
+	err := checkID(user.ID)
 	if err != nil {
 		t.Fatalf("invalid user ID %q: %v", user.ID, err)
 	}
@@ -304,22 +300,22 @@ func TestGetPosts(t *testing.T) {
 	testCases := []StatusCodeTestCase{
 		{
 			name:           "all posts without trailing slash",
-			path:           "/posts",
+			path:           "/api/posts",
 			expectedStatus: http.StatusOK,
 		},
 		{
 			name:           "all posts with trailing slash",
-			path:           "/posts/",
+			path:           "/api/posts/",
 			expectedStatus: http.StatusOK,
 		},
 		{
 			name:           "posts filtered by category funny",
-			path:           "/posts/funny",
+			path:           "/api/posts/funny",
 			expectedStatus: http.StatusOK,
 		},
 		{
 			name:           "posts filtered by category programming",
-			path:           "/posts/programming",
+			path:           "/api/posts/programming",
 			expectedStatus: http.StatusOK,
 		},
 	}
@@ -339,8 +335,7 @@ func TestGetPosts(t *testing.T) {
 				t.Fatalf("GET %s: failed to decode response body as []Post: %v", tc.path, err)
 			}
 
-			for i, post := range posts {
-				t.Logf("GET %s: validating post[%d] (id=%s)", tc.path, i, post.ID)
+			for _, post := range posts {
 				validatePost(t, post)
 			}
 		})

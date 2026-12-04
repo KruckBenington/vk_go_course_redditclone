@@ -3,9 +3,10 @@ package user
 import (
 	"fmt"
 	"redditclone/internal/domain"
-	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/google/uuid"
 )
 
 type UserRepository interface {
@@ -19,33 +20,32 @@ type InMemoryUserRepo struct {
 	mu             sync.RWMutex
 	users          []*domain.User
 	nameToUsersMap map[string]*domain.User
-	lastUserId     int
 }
 
 func NewInMemoryUserRepo() *InMemoryUserRepo {
 	users := []*domain.User{
-		{ID: "1", Username: "admin", Admin: true, PassHash: "123456"},
-		{ID: "2", Username: "alex", Admin: false, PassHash: "123456"},
-		{ID: "3", Username: "maria", Admin: false, PassHash: "123456"},
-		{ID: "4", Username: "dmitry", Admin: true, PassHash: "123456"},
-		{ID: "5", Username: "elena", Admin: false, PassHash: "123456"},
-		{ID: "6", Username: "ivan_dev", Admin: false, PassHash: "123456"},
-		{ID: "7", Username: "kate", Admin: false, PassHash: "123456"},
-		{ID: "8", Username: "moderator_max", Admin: true, PassHash: "123456"},
-		{ID: "9", Username: "sergey", Admin: false, PassHash: "123456"},
-		{ID: "10", Username: "olga", Admin: false, PassHash: "123456"},
+		{Username: "admin", Admin: true, PassHash: "123456"},
+		{Username: "alex", Admin: false, PassHash: "123456"},
+		{Username: "maria", Admin: false, PassHash: "123456"},
+		{Username: "dmitry", Admin: true, PassHash: "123456"},
+		{Username: "elena", Admin: false, PassHash: "123456"},
+		{Username: "ivan_dev", Admin: false, PassHash: "123456"},
+		{Username: "kate", Admin: false, PassHash: "123456"},
+		{Username: "moderator_max", Admin: true, PassHash: "123456"},
+		{Username: "sergey", Admin: false, PassHash: "123456"},
+		{Username: "olga", Admin: false, PassHash: "123456"},
 	}
 
 	usernameToUsersMap := make(map[string]*domain.User)
 
 	for _, u := range users {
+		u.ID = getNewId()
 		usernameToUsersMap[strings.ToLower(u.Username)] = u
 	}
 
 	return &InMemoryUserRepo{
 		users:          users,
 		nameToUsersMap: usernameToUsersMap,
-		lastUserId:     11,
 	}
 }
 
@@ -74,10 +74,8 @@ func (r *InMemoryUserRepo) Get(id string) (domain.User, error) {
 	return domain.User{}, fmt.Errorf("[UserRepository] No user with such id: %s", id)
 }
 
-func (r *InMemoryUserRepo) getLastUserId() string {
-	id := r.lastUserId
-	r.lastUserId++
-	return strconv.Itoa(id)
+func getNewId() string {
+	return uuid.New().String()
 }
 
 func (r *InMemoryUserRepo) Create(credentials domain.HashCredentials) (domain.ResponseUser, error) {
@@ -91,7 +89,7 @@ func (r *InMemoryUserRepo) Create(credentials domain.HashCredentials) (domain.Re
 	}
 
 	user := &domain.User{
-		ID:       r.getLastUserId(),
+		ID:       getNewId(),
 		Username: credentials.Username,
 		PassHash: credentials.PassHash,
 	}
