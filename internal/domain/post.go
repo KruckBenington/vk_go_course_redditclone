@@ -4,6 +4,7 @@ type Post struct {
 	ID       string `json:"id"`
 	Title    string `json:"title"`
 	Category string `json:"category"`
+	Type     string `json:"type"`
 	*TextPostContent
 	*LinkPostContent
 	Author           ResponseUser `json:"author"`
@@ -16,12 +17,10 @@ type Post struct {
 }
 
 type LinkPostContent struct {
-	Type string `json:"type"`
-	URL  string `json:"url"`
+	URL string `json:"url"`
 }
 
 type TextPostContent struct {
-	Type string `json:"type"`
 	Text string `json:"text"`
 }
 

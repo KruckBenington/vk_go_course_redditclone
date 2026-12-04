@@ -185,17 +185,19 @@ func validatePost(t *testing.T, post domain.Post) {
 	}
 
 	if post.LinkPostContent != nil {
-		if post.LinkPostContent.Type != "type" {
-			t.Fatalf("unexpected LinkPostContent.Type: %q", post.LinkPostContent.Type)
+		if post.Type != "link" {
+			t.Fatalf("unexpected post.Type for LinkPostContent: %q", post.Type)
 		}
 
-		// maybe check uri?
-
+		//u, err := url.ParseRequestURI(post.LinkPostContent.URL)
+		//if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		//	t.Fatalf("invalid LinkPostContent.URL %q: %v", post.LinkPostContent.URL, err)
+		//}
 	}
 
 	if post.TextPostContent != nil {
-		if post.TextPostContent.Type != "link" {
-			t.Fatalf("unexpected TextPostContent.Type: %q", post.TextPostContent.Type)
+		if post.Type != "text" {
+			t.Fatalf("unexpected post.Type for TextPostContent: %q", post.Type)
 		}
 
 		if len(post.TextPostContent.Text) < 4 {

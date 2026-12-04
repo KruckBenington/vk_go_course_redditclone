@@ -27,9 +27,9 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			ID:       "507f1f77bcf86cd799439011",
 			Title:    "The Go programming language",
 			Category: "programming",
+			Type:     "link",
 			LinkPostContent: &domain.LinkPostContent{
-				Type: "link",
-				URL:  "https://go.dev/",
+				URL: "https://go.dev/",
 			},
 			Author: domain.ResponseUser{
 				ID:       "507f1f77bcf86cd799439001",
@@ -56,8 +56,8 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			ID:       "507f1f77bcf86cd799439012",
 			Title:    "What are your favorite resources for learning Go?",
 			Category: "programming",
+			Type:     "text",
 			TextPostContent: &domain.TextPostContent{
-				Type: "text",
 				Text: "I started learning Go recently. Looking for good books, courses, or open-source projects to read.",
 			},
 			Author: domain.ResponseUser{
@@ -92,9 +92,9 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			ID:       "507f1f77bcf86cd799439013",
 			Title:    "New breakthrough in fusion energy announced",
 			Category: "news",
+			Type:     "link",
 			LinkPostContent: &domain.LinkPostContent{
-				Type: "link",
-				URL:  "https://www.nature.com/",
+				URL: "https://www.nature.com/",
 			},
 			Author: domain.ResponseUser{
 				ID:       "507f1f77bcf86cd799439003",
@@ -113,8 +113,8 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			ID:       "507f1f77bcf86cd799439014",
 			Title:    "Why do programmers prefer dark mode?",
 			Category: "funny",
+			Type:     "text",
 			TextPostContent: &domain.TextPostContent{
-				Type: "text",
 				Text: "Because light attracts bugs!",
 			},
 			Author: domain.ResponseUser{
@@ -135,9 +135,9 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			ID:       "507f1f77bcf86cd799439015",
 			Title:    "Lo-fi beats to code and debug to",
 			Category: "music",
+			Type:     "link",
 			LinkPostContent: &domain.LinkPostContent{
-				Type: "link",
-				URL:  "https://www.youtube.com/watch?v=jfKfPfyJRdk",
+				URL: "https://www.youtube.com/watch?v=jfKfPfyJRdk",
 			},
 			Author: domain.ResponseUser{
 				ID:       "507f1f77bcf86cd799439001",
@@ -163,9 +163,9 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			ID:       "507f1f77bcf86cd799439016",
 			Title:    "How a CPU executes instructions under the hood",
 			Category: "videos",
+			Type:     "link",
 			LinkPostContent: &domain.LinkPostContent{
-				Type: "link",
-				URL:  "https://www.youtube.com/",
+				URL: "https://www.youtube.com/",
 			},
 			Author: domain.ResponseUser{
 				ID:       "507f1f77bcf86cd799439005",
@@ -182,8 +182,8 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			ID:       "507f1f77bcf86cd799439017",
 			Title:    "Minimalist techwear trends in 2026",
 			Category: "fashion",
+			Type:     "text",
 			TextPostContent: &domain.TextPostContent{
-				Type: "text",
 				Text: "Waterproof shells, modular bags, and monochrome palettes are dominating street style this season.",
 			},
 			Author: domain.ResponseUser{
@@ -262,6 +262,7 @@ func (r *InMemoryPostRepo) Create(postRequest domain.CreatePostRequest, currentU
 		ID:               r.getNextId(),
 		Title:            postRequest.Title,
 		Category:         postRequest.Category,
+		Type:             postRequest.Type,
 		Votes:            []domain.Vote{{User: currentUser.ID, Vote: 1}},
 		Comments:         make([]domain.Comment, 0),
 		Author:           currentUser,
@@ -274,12 +275,10 @@ func (r *InMemoryPostRepo) Create(postRequest domain.CreatePostRequest, currentU
 	switch postRequest.Type {
 	case "link":
 		post.LinkPostContent = &domain.LinkPostContent{
-			Type: postRequest.Type,
-			URL:  postRequest.URL,
+			URL: postRequest.URL,
 		}
 	case "text":
 		post.TextPostContent = &domain.TextPostContent{
-			Type: postRequest.Type,
 			Text: postRequest.Text,
 		}
 	}
