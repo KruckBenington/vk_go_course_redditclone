@@ -27,8 +27,10 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			ID:       "507f1f77bcf86cd799439011",
 			Title:    "The Go programming language",
 			Category: "programming",
-			Type:     "link",
-			URL:      "https://go.dev/",
+			LinkPostContent: &domain.LinkPostContent{
+				Type: "link",
+				URL:  "https://go.dev/",
+			},
 			Author: domain.ResponseUser{
 				ID:       "507f1f77bcf86cd799439001",
 				Username: "alice",
@@ -54,8 +56,10 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			ID:       "507f1f77bcf86cd799439012",
 			Title:    "What are your favorite resources for learning Go?",
 			Category: "programming",
-			Type:     "text",
-			Text:     "I started learning Go recently. Looking for good books, courses, or open-source projects to read.",
+			TextPostContent: &domain.TextPostContent{
+				Type: "text",
+				Text: "I started learning Go recently. Looking for good books, courses, or open-source projects to read.",
+			},
 			Author: domain.ResponseUser{
 				ID:       "507f1f77bcf86cd799439002",
 				Username: "bob",
@@ -88,8 +92,10 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			ID:       "507f1f77bcf86cd799439013",
 			Title:    "New breakthrough in fusion energy announced",
 			Category: "news",
-			Type:     "link",
-			URL:      "https://www.nature.com/",
+			LinkPostContent: &domain.LinkPostContent{
+				Type: "link",
+				URL:  "https://www.nature.com/",
+			},
 			Author: domain.ResponseUser{
 				ID:       "507f1f77bcf86cd799439003",
 				Username: "charlie",
@@ -107,8 +113,10 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			ID:       "507f1f77bcf86cd799439014",
 			Title:    "Why do programmers prefer dark mode?",
 			Category: "funny",
-			Type:     "text",
-			Text:     "Because light attracts bugs!",
+			TextPostContent: &domain.TextPostContent{
+				Type: "text",
+				Text: "Because light attracts bugs!",
+			},
 			Author: domain.ResponseUser{
 				ID:       "507f1f77bcf86cd799439004",
 				Username: "dave",
@@ -127,8 +135,10 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			ID:       "507f1f77bcf86cd799439015",
 			Title:    "Lo-fi beats to code and debug to",
 			Category: "music",
-			Type:     "link",
-			URL:      "https://www.youtube.com/watch?v=jfKfPfyJRdk",
+			LinkPostContent: &domain.LinkPostContent{
+				Type: "link",
+				URL:  "https://www.youtube.com/watch?v=jfKfPfyJRdk",
+			},
 			Author: domain.ResponseUser{
 				ID:       "507f1f77bcf86cd799439001",
 				Username: "alice",
@@ -153,8 +163,10 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			ID:       "507f1f77bcf86cd799439016",
 			Title:    "How a CPU executes instructions under the hood",
 			Category: "videos",
-			Type:     "link",
-			URL:      "https://www.youtube.com/",
+			LinkPostContent: &domain.LinkPostContent{
+				Type: "link",
+				URL:  "https://www.youtube.com/",
+			},
 			Author: domain.ResponseUser{
 				ID:       "507f1f77bcf86cd799439005",
 				Username: "eve",
@@ -170,8 +182,10 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			ID:       "507f1f77bcf86cd799439017",
 			Title:    "Minimalist techwear trends in 2026",
 			Category: "fashion",
-			Type:     "text",
-			Text:     "Waterproof shells, modular bags, and monochrome palettes are dominating street style this season.",
+			TextPostContent: &domain.TextPostContent{
+				Type: "text",
+				Text: "Waterproof shells, modular bags, and monochrome palettes are dominating street style this season.",
+			},
 			Author: domain.ResponseUser{
 				ID:       "507f1f77bcf86cd799439005",
 				Username: "eve",
@@ -193,8 +207,7 @@ func NewInMemoryPostRepo() *InMemoryPostRepo {
 			Views:            67,
 			UpvotePercentage: 0,
 		},
-	},
-	}
+	}}
 }
 
 func (r *InMemoryPostRepo) getNextId() string {
@@ -252,7 +265,7 @@ func (r *InMemoryPostRepo) Create(postRequest domain.CreatePostRequest, currentU
 		Votes:            []domain.Vote{{User: currentUser.ID, Vote: 1}},
 		Comments:         make([]domain.Comment, 0),
 		Author:           currentUser,
-		Created:          time.Now().String(),
+		Created:          time.Now().UTC().Format(time.RFC3339),
 		Views:            0,
 		Score:            1,
 		UpvotePercentage: 100,
@@ -260,11 +273,15 @@ func (r *InMemoryPostRepo) Create(postRequest domain.CreatePostRequest, currentU
 
 	switch postRequest.Type {
 	case "link":
-		post.Type = postRequest.Type
-		post.URL = postRequest.URL
+		post.LinkPostContent = &domain.LinkPostContent{
+			Type: postRequest.Type,
+			URL:  postRequest.URL,
+		}
 	case "text":
-		post.Type = postRequest.Type
-		post.URL = postRequest.Text
+		post.TextPostContent = &domain.TextPostContent{
+			Type: postRequest.Type,
+			Text: postRequest.Text,
+		}
 	}
 
 	r.posts = append(r.posts, post)
