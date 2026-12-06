@@ -64,9 +64,22 @@ func (h *UserHandler) RegisterUser(w http.ResponseWriter, r *http.Request) {
 
 	token, err := h.service.Register(credentials)
 
-	if errors.Is(err, ErrUserAlreadyExists) {
+	switch {
+	case errors.Is(err, ErrUserAlreadyExists):
 		common.WriteJSONError(w, http.StatusUnprocessableEntity,
 			domain.NewValidationError("body", "username", "already exists"), err)
+		return
+	case errors.Is(err, ErrUsernameWrongLength):
+		common.WriteJSONError(w, http.StatusUnprocessableEntity,
+			domain.NewValidationError("body", "username", "wrong length"), err)
+		return
+	case errors.Is(err, ErrUsernameWrongPattern):
+		common.WriteJSONError(w, http.StatusUnprocessableEntity,
+			domain.NewValidationError("body", "username", "wrong pattern"), err)
+		return
+	case errors.Is(err, ErrWrongPasswordLength):
+		common.WriteJSONError(w, http.StatusUnprocessableEntity,
+			domain.NewValidationError("body", "username", "wrong password length"), err)
 		return
 	}
 

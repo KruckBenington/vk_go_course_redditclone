@@ -2,6 +2,7 @@ package user
 
 import (
 	"redditclone/internal/domain"
+	"regexp"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -42,7 +43,23 @@ func (s *UserService) createJwtToken(user *domain.ResponseUser) (string, error) 
 }
 
 func (s *UserService) validateCredentials(credentials domain.Credentials) error {
-	// Implement this later!!!
+	usernameLen := len(credentials.Username)
+
+	if usernameLen < 1 || usernameLen > 32 {
+		return ErrUsernameWrongLength
+	}
+
+	matched, err := regexp.Match("^[a-zA-Z0-9_-]+$", []byte(credentials.Username))
+	if err != nil || !matched {
+		return ErrUsernameWrongPattern
+	}
+
+	passLen := len(credentials.Password)
+
+	if passLen < 8 || passLen > 72 {
+		return ErrWrongPasswordLength
+	}
+
 	return nil
 }
 

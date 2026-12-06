@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net"
@@ -11,6 +13,7 @@ import (
 	"redditclone/internal/domain"
 	"regexp"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -88,6 +91,17 @@ func doGetRequest(t *testing.T, url string, client *http.Client) *http.Response 
 	return resp
 }
 
+func doPostRequest(t *testing.T, url string, client *http.Client, data []byte) *http.Response {
+	t.Helper()
+	resp, err := client.Post(url, "application/json", bytes.NewReader(data))
+	if err != nil {
+		t.Fatalf("failed to send POST request to %s: %v", url, err)
+	}
+	t.Cleanup(func() { resp.Body.Close() })
+
+	return resp
+}
+
 func startRouteStatusCodeTestCase(t *testing.T, testCases []StatusCodeTestCase) {
 	baseURL, client := getBaseURLAndClient(t)
 
@@ -136,6 +150,46 @@ func TestGetWrongRoutesStatus(t *testing.T) {
 		{
 			name:           "register with postfix",
 			path:           "/register/cool",
+			expectedStatus: http.StatusNotFound,
+		},
+		{
+			name:           "posts without api prefix",
+			path:           "/posts",
+			expectedStatus: http.StatusNotFound,
+		},
+		{
+			name:           "api root without resource",
+			path:           "/api",
+			expectedStatus: http.StatusNotFound,
+		},
+		{
+			name:           "posts with invalid subpath",
+			path:           "/api/posts/category/extra/path",
+			expectedStatus: http.StatusNotFound,
+		},
+		{
+			name:           "non-existent post id",
+			path:           "/api/post/99999999",
+			expectedStatus: http.StatusNotFound,
+		},
+		{
+			name:           "invalid post id format",
+			path:           "/api/post/invalid-id-!@#",
+			expectedStatus: http.StatusNotFound,
+		},
+		{
+			name:           "single post route without id",
+			path:           "/api/post/",
+			expectedStatus: http.StatusNotFound,
+		},
+		{
+			name:           "wrong pluralization for single post",
+			path:           "/api/posts/id/1",
+			expectedStatus: http.StatusNotFound,
+		},
+		{
+			name:           "non-existent user posts route",
+			path:           "/api/user/",
 			expectedStatus: http.StatusNotFound,
 		},
 	}
@@ -335,9 +389,264 @@ func TestGetPosts(t *testing.T) {
 				t.Fatalf("GET %s: failed to decode response body as []Post: %v", tc.path, err)
 			}
 
+			if posts == nil {
+				t.Fatalf("GET %s: decoded posts slice is nil, expected []", tc.path)
+			}
+
 			for _, post := range posts {
 				validatePost(t, post)
 			}
+		})
+	}
+}
+
+func TestGetPostsByUsername(t *testing.T) {
+	testCases := []struct {
+		name           string
+		path           string
+		expectedUser   string
+		expectedStatus int
+	}{
+		{
+			name:           "existing user alice returns posts sorted newest first",
+			path:           "/api/user/alice",
+			expectedUser:   "alice",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "existing user eve returns posts",
+			path:           "/api/user/eve",
+			expectedUser:   "eve",
+			expectedStatus: http.StatusOK,
+		},
+		{
+			name:           "non-existent user returns 404",
+			path:           "/api/user/coolname",
+			expectedStatus: http.StatusNotFound,
+		},
+		{
+			name:           "invalid characters in username returns 400",
+			path:           "/api/user/bad@name!",
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "username longer than 32 chars returns 400",
+			path:           "/api/user/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+			expectedStatus: http.StatusBadRequest,
+		},
+	}
+
+	baseURL, client := getBaseURLAndClient(t)
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := doGetRequest(t, baseURL+tc.path, client)
+			if resp.StatusCode != tc.expectedStatus {
+				t.Fatalf("GET %s: got status %d, expected %d", tc.path, resp.StatusCode, tc.expectedStatus)
+			}
+
+			dec := json.NewDecoder(resp.Body)
+			dec.DisallowUnknownFields()
+
+			if tc.expectedStatus == http.StatusOK {
+				var posts []domain.Post
+				if err := dec.Decode(&posts); err != nil {
+					t.Fatalf("GET %s: failed to decode response as []Post: %v", tc.path, err)
+				}
+
+				if posts == nil {
+					t.Fatalf("GET %s: got null instead of []", tc.path)
+				}
+
+				for i, post := range posts {
+					validatePost(t, post)
+
+					if post.Author.Username != tc.expectedUser {
+						t.Fatalf("GET %s: post[%d] author is %q, expected %q", tc.path, i, post.Author.Username, tc.expectedUser)
+					}
+
+					if i > 0 {
+						prevTime, _ := time.Parse(time.RFC3339, posts[i-1].Created)
+						currTime, _ := time.Parse(time.RFC3339, post.Created)
+						if currTime.After(prevTime) {
+							t.Fatalf("GET %s: posts not sorted newest first (post[%d]=%s > post[%d]=%s)", tc.path, i, post.Created, i-1, posts[i-1].Created)
+						}
+					}
+				}
+				return
+			}
+
+			var jsonError domain.JSONError
+			if err := dec.Decode(&jsonError); err != nil {
+				t.Fatalf("GET %s: failed to decode error body: %v", tc.path, err)
+			}
+
+			if jsonError.Message == "" {
+				t.Fatalf("GET %s: expected non-empty error message", tc.path)
+			}
+		})
+	}
+}
+
+func validateJwtToken(t *testing.T, authResponse domain.AuthentificationResponse, expectedUsername string) {
+	t.Helper()
+
+	if len(authResponse.Token) < 1 {
+		t.Fatalf("JWT token is empty")
+	}
+
+	tokenParts := strings.Split(authResponse.Token, ".")
+
+	if len(tokenParts) != 3 {
+		t.Fatalf("invalid JWT format: expected 3 parts, got %d", len(tokenParts))
+	}
+
+	if len(tokenParts[0]) == 0 || len(tokenParts[1]) == 0 || len(tokenParts[2]) == 0 {
+		t.Fatalf("invalid JWT format: one of token parts is empty")
+	}
+
+	stdEnc := base64.RawURLEncoding
+
+	decodeData, err := stdEnc.DecodeString(tokenParts[1])
+	if err != nil {
+		t.Fatalf("failed to decode JWT payload: %v", err)
+	}
+
+	dec := json.NewDecoder(bytes.NewReader(decodeData))
+	dec.DisallowUnknownFields()
+
+	var claims domain.JwtClaims
+	if err = dec.Decode(&claims); err != nil {
+		t.Fatalf("failed to decode JWT claims: %v", err)
+	}
+
+	validateUser(t, claims.User)
+
+	if claims.User.Username != expectedUsername {
+		t.Fatalf("JWT user.username = %q, expected %q", claims.User.Username, expectedUsername)
+	}
+
+	if claims.IssuedAt.Unix() <= 0 || claims.ExpiresAt.Unix() <= claims.IssuedAt.Unix() {
+		t.Fatalf("invalid JWT timestamps: iat=%v, exp=%v", claims.ExpiresAt, claims.IssuedAt)
+	}
+}
+
+func TestRegister(t *testing.T) {
+	suffix := strconv.FormatInt(time.Now().UnixNano(), 36)
+	validUser := "newuser_" + suffix
+
+	testCases := []struct {
+		name           string
+		path           string
+		expectedStatus int
+		credentialsOpt any
+	}{
+		{
+			name:           "successful registration returns 201 and valid JWT",
+			path:           "/api/register",
+			credentialsOpt: domain.Credentials{Username: validUser, Password: "strong-password-123"},
+			expectedStatus: http.StatusCreated,
+		},
+		{
+			name:           "duplicate username returns 422",
+			path:           "/api/register",
+			credentialsOpt: domain.Credentials{Username: validUser, Password: "strong-password-123"},
+			expectedStatus: http.StatusUnprocessableEntity,
+		},
+		{
+			name:           "duplicate username case-insensitive returns 422",
+			path:           "/api/register",
+			credentialsOpt: domain.Credentials{Username: strings.ToUpper(validUser), Password: "strong-password-123"},
+			expectedStatus: http.StatusUnprocessableEntity,
+		},
+		{
+			name:           "password shorter than 8 chars returns 422",
+			path:           "/api/register",
+			credentialsOpt: domain.Credentials{Username: "shortpass_" + suffix, Password: "1234567"},
+			expectedStatus: http.StatusUnprocessableEntity,
+		},
+		{
+			name:           "invalid username characters returns 422",
+			path:           "/api/register",
+			credentialsOpt: domain.Credentials{Username: "bad@user!", Password: "strong-password-123"},
+			expectedStatus: http.StatusUnprocessableEntity,
+		},
+		{
+			name:           "malformed JSON body returns 400",
+			path:           "/api/register",
+			credentialsOpt: []byte(`{"username": "broken`),
+			expectedStatus: http.StatusBadRequest,
+		},
+		{
+			name:           "empty body returns 400",
+			path:           "/api/register",
+			credentialsOpt: []byte(``),
+			expectedStatus: http.StatusBadRequest,
+		},
+	}
+
+	baseURL, client := getBaseURLAndClient(t)
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			credData, isTypeOk := tc.credentialsOpt.(domain.Credentials)
+
+			data, err := json.Marshal(tc.credentialsOpt)
+			if err != nil {
+				t.Fatalf("POST %s: failed to marshal request body: %v", tc.path, err)
+			}
+
+			resp := doPostRequest(t, baseURL+tc.path, client, data)
+			if resp.StatusCode != tc.expectedStatus {
+				t.Fatalf("POST %s: got status %d, expected %d", tc.path, resp.StatusCode, tc.expectedStatus)
+			}
+
+			if !isTypeOk {
+				t.Fatalf("POST %s: unexpected credentialsOpt type %T", tc.path, tc.credentialsOpt)
+			}
+
+			dec := json.NewDecoder(resp.Body)
+			dec.DisallowUnknownFields()
+
+			switch resp.StatusCode {
+			case http.StatusCreated:
+				var authResponse domain.AuthentificationResponse
+				err = dec.Decode(&authResponse)
+				if err != nil {
+					t.Fatalf("POST %s: failed to decode auth response: %v", tc.path, err)
+				}
+
+				validateJwtToken(t, authResponse, credData.Username)
+
+			case http.StatusBadRequest:
+				var jsonError domain.JSONError
+				err = dec.Decode(&jsonError)
+				if err != nil {
+					t.Fatalf("POST %s: failed to decode bad request error: %v", tc.path, err)
+				}
+
+				if jsonError.Message == "" {
+					t.Fatalf("POST %s: expected non-empty error message", tc.path)
+				}
+
+			case http.StatusUnprocessableEntity:
+				var validationError domain.ValidationError
+				err = dec.Decode(&validationError)
+				if err != nil {
+					t.Fatalf("POST %s: failed to decode validation error: %v", tc.path, err)
+				}
+
+				if len(validationError.Errors) == 0 {
+					t.Fatalf("POST %s: expected non-empty errors array for 422", tc.path)
+				}
+
+				for _, e := range validationError.Errors {
+					if e.Param == "" || e.Msg == "" {
+						t.Fatalf("POST %s: validation error item missing param or msg: %+v", tc.path, e)
+					}
+				}
+			}
+
 		})
 	}
 }

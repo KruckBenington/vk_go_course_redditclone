@@ -20,6 +20,7 @@ func WriteJSONError(w http.ResponseWriter, status int, errData error, internalEr
 
 func WriteJSON(w http.ResponseWriter, status int, data any) {
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(data); err != nil {
 		WriteJSONError(w, http.StatusInternalServerError, domain.NewJsonError("internal server error"), err)
 	}
